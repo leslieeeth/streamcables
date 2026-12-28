@@ -3,7 +3,7 @@ from urllib.parse import urlsplit
 import requests
 from bs4 import BeautifulSoup
 
-from . import settings
+from . import __version__, settings
 from .logger import logging
 
 
@@ -27,13 +27,20 @@ def _stats_title(response):
 def scraper():
     url = settings.config["shoutcast"]["url"]
     try:
-        response = requests.get(url, timeout=10)
+        legacy = urlsplit(url).path.endswith("/7.html")
+        # Some DNAS 1.x servers only serve the status page to browser-like clients.
+        headers = None
+        if legacy:
+            headers = {
+                "User-Agent": f"Mozilla/5.0 (compatible; StreamCables/{__version__})"
+            }
+        response = requests.get(url, headers=headers, timeout=10)
         response.raise_for_status()
-        if urlsplit(url).path.endswith("/7.html"):
+        if legacy:
             title = _legacy_title(response)
         else:
             title = _stats_title(response)
-    except requests.RequestException:
+    except (requests.RequestException, ValueError):
         logging.warning("[shoutcast] could not read stream status, skipping this poll")
         return None
 

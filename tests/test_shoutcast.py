@@ -51,6 +51,18 @@ def test_legacy_title_may_contain_commas_and_entities(get, monkeypatch):
     assert poll()["now"] == "A & B, live"
 
 
+def test_only_legacy_requests_use_a_browser_compatible_user_agent(get, monkeypatch):
+    get.return_value = response("3,1,5,100,3,128,On air")
+    assert reader(monkeypatch, "/7.html?sid=2")()["now"] == "On air"
+    agent = get.call_args.kwargs["headers"]["User-Agent"]
+    assert agent.startswith("Mozilla/")
+    assert "StreamCables" in agent
+
+    get.return_value = response('{"streamstatus":1,"songtitle":"On air"}')
+    assert reader(monkeypatch)()["now"] == "On air"
+    assert "User-Agent" not in (get.call_args.kwargs.get("headers") or {})
+
+
 def test_shoutcast_to_stdout(get, monkeypatch, capsys):
     get.return_value = response('{"streamstatus":1,"songtitle":"On air"}')
     publish = plugins(["stdout.register"])[0]
